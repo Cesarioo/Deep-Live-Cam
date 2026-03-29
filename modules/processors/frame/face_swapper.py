@@ -1,6 +1,6 @@
 from typing import Any, List, Optional
 import cv2
-import insightface
+import onnxruntime
 import threading
 import numpy as np
 import platform
@@ -16,6 +16,7 @@ from modules.utilities import (
 )
 from modules.cluster_analysis import find_closest_centroid
 from modules.gpu_processing import gpu_gaussian_blur, gpu_sharpen, gpu_add_weighted, gpu_resize, gpu_cvt_color
+from modules.inswapper_patched import INSwapper
 import os
 from collections import deque
 import time
@@ -111,9 +112,14 @@ def get_face_swapper() -> Any:
                     else:
                         providers_config.append(p)
                 
-                FACE_SWAPPER = insightface.model_zoo.get_model(
+                session = onnxruntime.InferenceSession(
                     model_path,
-                    providers=providers_config,
+                    providers=[p[0] if isinstance(p, tuple) else p for p in providers_config],
+                    provider_options=[p[1] if isinstance(p, tuple) else {} for p in providers_config],
+                )
+                FACE_SWAPPER = INSwapper(
+                    model_file=model_path,
+                    session=session,
                 )
                 update_status("Face swapper model loaded successfully.", NAME)
             except Exception as e:
